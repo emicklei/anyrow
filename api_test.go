@@ -7,6 +7,7 @@ import (
 
 	"github.com/emicklei/anyrow/pb"
 	pgx "github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestFilterObjects(t *testing.T) {
@@ -92,7 +93,7 @@ func TestFetchRowSet(t *testing.T) {
 		t.Errorf("got [%v:%T] want [%v:%T]", got, got, want, want)
 	}
 	mp := set.RowMap(0)
-	if got, want := mp["num"], float32(42); got != want {
+	if got, want := mp["num"], int64(42); got != want {
 		t.Errorf("got [%v]:%T want [%v]:%T", got, got, want, want)
 	}
 	if got, want := mp["str"], "shoesize"; got != want {
@@ -115,13 +116,19 @@ func (m *mockRows) Next() bool {
 	m.next = false
 	return n
 }
-func (m *mockRows) Close()                 {}
+func (m *mockRows) Close() {}
+func (m *mockRows) Scan(dest ...any) error {
+	for i, each := range dest {
+		reflect.ValueOf(each).Elem().Set(reflect.ValueOf(m.values[i]))
+	}
+	return nil
+}
 func (m *mockRows) Values() ([]any, error) { return m.values, nil }
 
 func (m *mockQuerier) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
 	m.sql = sql
 	m.args = args
-	s := "shoesize"
-	i := float64(42)
+	s := pgtype.Text{String: "shoesize", Valid: true}
+	i := pgtype.Int8{Int64: 42, Valid: true}
 	return &mockRows{next: true, values: []any{s, i}}, nil
 }
